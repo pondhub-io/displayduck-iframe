@@ -16,6 +16,29 @@ const readConfig = (payload: WidgetPayload): IframeConfig => {
   return config && typeof config === 'object' ? config as IframeConfig : {};
 };
 
+const hasLocalhostAccessPermission = (payload: WidgetPayload): boolean => {
+  const config = payload.config;
+  return Boolean(
+    config
+      && typeof config === 'object'
+      && (config as Record<string, unknown>).allowEventAccess === true,
+  );
+};
+
+const isLocalhostUrl = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    const hostname = url.hostname.toLowerCase();
+    return hostname === 'localhost'
+      || hostname === '127.0.0.1'
+      || hostname === '[::1]'
+      || hostname === '::1';
+  } catch {
+    return false;
+  }
+};
+
 export class DisplayDuckWidget {
   public readonly config: WritableSignal<IframeConfig>;
   public readonly frameUrl: WritableSignal<string | null> = signal(null);
@@ -26,8 +49,10 @@ export class DisplayDuckWidget {
   private watchdogTimer: ReturnType<typeof setTimeout> | null = null;
   private validationId = 0;
   private destroyed = false;
+  private payload: WidgetPayload;
 
   public constructor(private readonly ctx: WidgetContext) {
+    this.payload = ctx.payload ?? {};
     this.config = signal(readConfig(ctx.payload ?? {}));
   }
 
@@ -42,6 +67,7 @@ export class DisplayDuckWidget {
   }
 
   public onUpdate(payload: WidgetPayload): void {
+    this.payload = payload ?? {};
     this.config.set(readConfig(payload ?? {}));
     this.updateFrame();
   }
@@ -60,6 +86,13 @@ export class DisplayDuckWidget {
       return;
     }
 
+    const allowLocalhostAccess = hasLocalhostAccessPermission(this.payload);
+    if (isLocalhostUrl(url) && !allowLocalhostAccess) {
+      this.frameUrl.set(null);
+      this.showError('Enable localhost access in widget settings.');
+      return;
+    }
+
     const currentValidation = ++this.validationId;
     this.frameUrl.set(url);
     this.showEmbedError.set(false);
@@ -70,7 +103,10 @@ export class DisplayDuckWidget {
       }
     }, 6000);
 
-    void invoke<{ embeddable: boolean; reason?: string | null }>('controller_check_iframe_embeddable', { url })
+    void invoke<{ embeddable: boolean; reason?: string | null }>('pack_check_iframe_embeddable', {
+      url,
+      allowLocalhostAccess,
+    })
       .then((result) => {
         if (currentValidation !== this.validationId || result?.embeddable !== false) return;
         this.showError(`${url} doesn't allow to run in an iframe.`);

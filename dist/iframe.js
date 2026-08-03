@@ -1,4 +1,4 @@
-const b = /* @__PURE__ */ new Map(), k = (e) => String(e ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;"), W = (e) => {
+const b = /* @__PURE__ */ new Map(), k = (e) => String(e ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;"), L = (e) => {
   const t = b.get(e);
   if (t)
     return t;
@@ -6,7 +6,7 @@ const b = /* @__PURE__ */ new Map(), k = (e) => String(e ?? "").replaceAll("&", 
   return b.set(e, s), s;
 }, m = (e, t) => {
   try {
-    return W(e)(t);
+    return L(e)(t);
   } catch {
     return "";
   }
@@ -72,7 +72,7 @@ const b = /* @__PURE__ */ new Map(), k = (e) => String(e ?? "").replaceAll("&", 
       }
   }
   return r;
-}, L = (e) => {
+}, W = (e) => {
   const t = g(e).nodes;
   return (r) => y(t, r);
 };
@@ -442,7 +442,7 @@ const V = (e) => {
       ),
       createTcpSocket: (o) => new M(
         o,
-        this.hasEventAccessPermission()
+        this.hasLocalhostAccessPermission()
       ),
       on: (o, c, a) => this.on(o, c, a)
     }), this.cleanupSignalSubscriptions = j(this.logic, () => this.scheduleRender()), this.assetObserver.observe(this.mount, {
@@ -463,7 +463,7 @@ const V = (e) => {
       this.cleanups.pop()?.();
     this.assetObserver.disconnect(), this.logic.onDestroy?.(), this.mount.innerHTML = "", this.hasRendered = !1;
   }
-  hasEventAccessPermission() {
+  hasLocalhostAccessPermission() {
     const s = this.payload?.config;
     return !!(s && typeof s == "object" && s.allowEventAccess === !0);
   }
@@ -475,7 +475,7 @@ const V = (e) => {
     ).trim();
     const i = S(t.template, this.widgetDirectory), n = S(t.styles, this.widgetDirectory), { scopedStyles: o, fontStyles: c } = et(n);
     this.syncGlobalFontStyle(c);
-    const p = L(i)(s), h = `<style>${o}</style>${p}`;
+    const p = W(i)(s), h = `<style>${o}</style>${p}`;
     this.hasRendered ? this.reconcileMarkup(h) : (this.mount.innerHTML = h, this.hasRendered = !0), this.mount.setAttribute("data-displayduck-render-empty", p.trim().length === 0 ? "true" : "false"), A(this.mount, this.widgetDirectory), this.logic.afterRender?.();
   }
   syncGlobalFontStyle(s) {

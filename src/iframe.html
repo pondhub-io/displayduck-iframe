@@ -1,0 +1,10 @@
+<div class="iframe-wrapper">
+  {{#if showEmbedError()}}
+    <div class="iframe-error">{{ embedErrorMessage() }}</div>
+  {{/if}}
+  {{#if !showEmbedError()}}
+    {{#if frameUrl()}}
+      <iframe data-displayduck-iframe class="iframe" src="{{ frameUrl() }}"></iframe>
+    {{/if}}
+  {{/if}}
+</div>

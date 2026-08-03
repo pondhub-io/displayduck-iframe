@@ -12,21 +12,21 @@
 
 <br />
 <div align="center">
-  <a href="https://github.com/brood-works/displayduck-pack-example">
+  <a href="https://github.com/pondhub-io/displayduck-pack-iframe">
     <img src="logo.png" alt="Logo" width="80" height="80">
   </a>
 
-  <h3 align="center">DisplayDuck Example Widget</h3>
+  <h3 align="center">DisplayDuck iFrame</h3>
 
   <p align="center">
-    Example widget for developers to fork and customize.
+    Display any web page or web app inside a widget.
   </p>
 </div>
 
 ---
 
 ## About
-This is a passive, single-view example widget for developers to study or fork for custom widgets and packs in DisplayDuck. It shows a live signal that switches between `true` and `false` every two seconds, displays widget configuration values, and demonstrates a local image asset and responsive styling.
+DisplayDuck iFrame embeds a web page or web app in a widget. Pages that reject embedding through their security policy are reported in the widget instead of leaving a blank frame.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -48,13 +48,10 @@ Use `npm run development` while editing to rebuild the pack automatically.
 ## Configurable options
 | Setting | Type | Configurable Values | Default Value |
 |---|---|---|---|
-| Example Boolean | `boolean` | `true`<br />`false` | `false` |
-| Example Color Picker | `color-picker` | `color` | `#ffffff` |
-| Example Number | `number` | any `number` | `0` |
-| Example Select | `select` | `option1`<br />`option2`<br />`option3` | `option1` |
-| Example Widget Select | `widget` | installed widget names | — |
+| URL | `string` | any embeddable URL | `https://www.google.com` |
+| Refresh interval | `number` | seconds; `0` disables refreshing | `0` |
 
-The widget also displays the built-in `Allow event access` and `Allow focus grab` settings.
+The embedded page must allow framing in its response headers. The widget is available on all platforms.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -73,19 +70,19 @@ If you have a suggestion, please fork the repo and create a pull request. You ca
 
 ### Contributors:
 
-<a href="https://github.com/brood-works/displayduck-pack-example/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=brood-works/displayduck-pack-example" />
+<a href="https://github.com/pondhub-io/displayduck-pack-iframe/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=pondhub-io/displayduck-pack-iframe" />
 </a>
 
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 
-[contributors-shield]: https://img.shields.io/github/contributors/brood-works/displayduck-pack-example.svg
-[contributors-url]: https://github.com/brood-works/displayduck-pack-example/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/brood-works/displayduck-pack-example
-[forks-url]: https://github.com/brood-works/displayduck-pack-example/network/members
-[stars-shield]: https://img.shields.io/github/stars/brood-works/displayduck-pack-example
+[contributors-shield]: https://img.shields.io/github/contributors/pondhub-io/displayduck-pack-iframe.svg
+[contributors-url]: https://github.com/pondhub-io/displayduck-pack-iframe/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/pondhub-io/displayduck-pack-iframe
+[forks-url]: https://github.com/pondhub-io/displayduck-pack-iframe/network/members
+[stars-shield]: https://img.shields.io/github/stars/pondhub-io/displayduck-pack-iframe
 [stars-url]: https://github.com/othneildrew/Best-README-Template/stargazers
-[issues-shield]: https://img.shields.io/github/issues/brood-works/displayduck-pack-example
+[issues-shield]: https://img.shields.io/github/issues/pondhub-io/displayduck-pack-iframe
 [issues-url]: https://github.com/othneildrew/Best-README-Template/issues

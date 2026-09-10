@@ -1,28 +1,13 @@
-import { invoke } from '@tauri-apps/api/core';
 import {
   signal,
-  type WidgetContext,
-  type WidgetPayload,
+  Widget,
+  type WidgetConfigValues,
   type WritableSignal,
 } from '@displayduck/base';
 
-type IframeConfig = {
+type IframeConfig = WidgetConfigValues & {
   url?: string;
   refreshInterval?: number;
-};
-
-const readConfig = (payload: WidgetPayload): IframeConfig => {
-  const config = payload.config;
-  return config && typeof config === 'object' ? config as IframeConfig : {};
-};
-
-const hasLocalhostAccessPermission = (payload: WidgetPayload): boolean => {
-  const config = payload.config;
-  return Boolean(
-    config
-      && typeof config === 'object'
-      && (config as Record<string, unknown>).allowEventAccess === true,
-  );
 };
 
 const isLocalhostUrl = (value: string): boolean => {
@@ -39,8 +24,7 @@ const isLocalhostUrl = (value: string): boolean => {
   }
 };
 
-export class DisplayDuckWidget {
-  public readonly config: WritableSignal<IframeConfig>;
+export class DisplayDuckWidget extends Widget<IframeConfig> {
   public readonly frameUrl: WritableSignal<string | null> = signal(null);
   public readonly showEmbedError: WritableSignal<boolean> = signal(false);
   public readonly embedErrorMessage: WritableSignal<string> = signal('');
@@ -49,26 +33,27 @@ export class DisplayDuckWidget {
   private watchdogTimer: ReturnType<typeof setTimeout> | null = null;
   private validationId = 0;
   private destroyed = false;
-  private payload: WidgetPayload;
-
-  public constructor(private readonly ctx: WidgetContext) {
-    this.payload = ctx.payload ?? {};
-    this.config = signal(readConfig(ctx.payload ?? {}));
-  }
 
   public onInit(): void {
-    this.ctx.on('load', 'iframe[data-displayduck-iframe]', (_event, target) => {
-      this.onIframeLoad(target as HTMLIFrameElement);
+    // A worker can't inspect a mounted <iframe>'s contentWindow (no DOM
+    // access at all), so the old about:blank/chrome-error: post-load
+    // inspection is gone -- 'load' now just clears the watchdog, and the
+    // network.checkIframeEmbeddable() preflight below plus the real
+    // 'error' event are what catch embed failures.
+    this.on('load', 'iframe[data-displayduck-iframe]', () => {
+      if (this.watchdogTimer !== null) {
+        clearTimeout(this.watchdogTimer);
+        this.watchdogTimer = null;
+      }
+      this.showEmbedError.set(false);
     });
-    this.ctx.on('error', 'iframe[data-displayduck-iframe]', () => {
+    this.on('error', 'iframe[data-displayduck-iframe]', () => {
       this.showError('This page could not be loaded in the embedded frame.');
     });
     this.updateFrame();
   }
 
-  public onUpdate(payload: WidgetPayload): void {
-    this.payload = payload ?? {};
-    this.config.set(readConfig(payload ?? {}));
+  public onUpdate(): void {
     this.updateFrame();
   }
 
@@ -79,17 +64,17 @@ export class DisplayDuckWidget {
 
   private updateFrame(): void {
     this.clearTimers();
-    const url = String(this.config().url ?? '').trim();
+    const url = String(this.config.url ?? '').trim();
     if (!url) {
       this.frameUrl.set(null);
       this.showError('Enter a URL in the widget settings.');
       return;
     }
 
-    const allowLocalhostAccess = hasLocalhostAccessPermission(this.payload);
-    if (isLocalhostUrl(url) && !allowLocalhostAccess) {
+    const hasNetworkAccess = this.permissions.has('network');
+    if (isLocalhostUrl(url) && !hasNetworkAccess) {
       this.frameUrl.set(null);
-      this.showError('Enable localhost access in widget settings.');
+      this.showError('Enable network access in widget settings.');
       return;
     }
 
@@ -103,43 +88,24 @@ export class DisplayDuckWidget {
       }
     }, 6000);
 
-    void invoke<{ embeddable: boolean; reason?: string | null }>('pack_check_iframe_embeddable', {
-      url,
-      allowLocalhostAccess,
-    })
-      .then((result) => {
-        if (currentValidation !== this.validationId || result?.embeddable !== false) return;
-        this.showError(`${url} doesn't allow to run in an iframe.`);
-      })
-      .catch((error) => {
-        console.warn('[DisplayDuck iFrame] embed preflight failed', error);
-      });
+    if (hasNetworkAccess) {
+      void this.network.checkIframeEmbeddable(url)
+        .then((result) => {
+          if (currentValidation !== this.validationId || result?.embeddable !== false) return;
+          this.showError(`${url} doesn't allow to run in an iframe.`);
+        })
+        .catch((error) => {
+          console.warn('[DisplayDuck iFrame] embed preflight failed', error);
+        });
+    }
 
-    const seconds = Number(this.config().refreshInterval ?? 0);
+    const seconds = Number(this.config.refreshInterval ?? 0);
     if (Number.isFinite(seconds) && seconds > 0) {
       this.refreshTimer = setInterval(() => {
         const separator = url.includes('?') ? '&' : '?';
         this.frameUrl.set(`${url}${separator}displayduck_refresh=${Date.now()}`);
       }, Math.max(1, seconds) * 1000);
     }
-  }
-
-  private onIframeLoad(frame: HTMLIFrameElement): void {
-    if (this.destroyed) return;
-    try {
-      const href = frame.contentWindow?.location.href ?? '';
-      if (/^(about:blank|about:srcdoc|chrome-error:|edge-error:)/i.test(href)) {
-        this.showError('This page could not be loaded in the embedded frame.');
-        return;
-      }
-    } catch {
-      // Cross-origin frames throw when inspected; a load event is still a success.
-    }
-    if (this.watchdogTimer !== null) {
-      clearTimeout(this.watchdogTimer);
-      this.watchdogTimer = null;
-    }
-    this.showEmbedError.set(false);
   }
 
   private showError(message: string): void {

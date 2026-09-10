@@ -1,625 +1,461 @@
-const b = /* @__PURE__ */ new Map(), k = (e) => String(e ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;"), L = (e) => {
-  const t = b.get(e);
-  if (t)
-    return t;
-  const r = e.replace(/\bthis\b/g, "__item"), s = new Function("scope", `with (scope) { return (${r}); }`);
-  return b.set(e, s), s;
-}, m = (e, t) => {
+const B = () => typeof crypto < "u" && typeof crypto.randomUUID == "function" ? crypto.randomUUID() : `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+class V {
+  constructor() {
+    this.pending = /* @__PURE__ */ new Map(), this.subscribers = /* @__PURE__ */ new Map(), this.handleMessage = (e) => {
+      const t = e.data;
+      if (!(!t || typeof t != "object")) {
+        if (t.kind === "response") {
+          this.handleResponse(t);
+          return;
+        }
+        t.kind === "push" && this.handlePush(t);
+      }
+    }, self.addEventListener("message", this.handleMessage);
+  }
+  call(e, t) {
+    const r = B(), n = { kind: "request", id: r, method: e, params: t };
+    return new Promise((o, c) => {
+      this.pending.set(r, { resolve: o, reject: c }), self.postMessage(n);
+    });
+  }
+  emit(e, t) {
+    const r = { kind: "event", method: e, params: t };
+    self.postMessage(r);
+  }
+  subscribe(e, t) {
+    let r = this.subscribers.get(e);
+    return r || (r = /* @__PURE__ */ new Set(), this.subscribers.set(e, r)), r.add(t), () => {
+      r?.delete(t);
+    };
+  }
+  handleResponse(e) {
+    const t = this.pending.get(e.id);
+    t && (this.pending.delete(e.id), e.ok ? t.resolve(e.result) : t.reject(new Error(e.error ?? "RPC call failed.")));
+  }
+  handlePush(e) {
+    const t = this.subscribers.get(e.channel);
+    if (t?.size)
+      for (const r of [...t])
+        r(e.payload);
+  }
+}
+let T = null;
+const K = () => (T || (T = new V()), T), M = /* @__PURE__ */ new Map(), z = (s) => String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;"), G = (s) => {
+  const e = M.get(s);
+  if (e)
+    return e;
+  const t = s.replace(/\bthis\b/g, "__item"), r = new Function("scope", `with (scope) { return (${t}); }`);
+  return M.set(s, r), r;
+}, k = (s, e) => {
   try {
-    return L(e)(t);
+    return G(s)(e);
   } catch {
     return "";
   }
-}, g = (e, t = 0, r) => {
-  const s = [];
-  let i = t;
-  for (; i < e.length; ) {
-    const n = e.indexOf("{{", i);
-    if (n === -1)
-      return s.push({ type: "text", value: e.slice(i) }), { nodes: s, index: e.length };
-    n > i && s.push({ type: "text", value: e.slice(i, n) });
-    const o = e.indexOf("}}", n + 2);
+}, S = (s, e = 0, t) => {
+  const r = [];
+  let n = e;
+  for (; n < s.length; ) {
+    const o = s.indexOf("{{", n);
     if (o === -1)
-      return s.push({ type: "text", value: e.slice(n) }), { nodes: s, index: e.length };
-    const c = e.slice(n + 2, o).trim();
-    if (i = o + 2, c === "/if" || c === "/each") {
-      if (r === c)
-        return { nodes: s, index: i };
-      s.push({ type: "text", value: `{{${c}}}` });
+      return r.push({ type: "text", value: s.slice(n) }), { nodes: r, index: s.length };
+    o > n && r.push({ type: "text", value: s.slice(n, o) });
+    const c = s.indexOf("}}", o + 2);
+    if (c === -1)
+      return r.push({ type: "text", value: s.slice(o) }), { nodes: r, index: s.length };
+    const l = s.slice(o + 2, c).trim();
+    if (n = c + 2, l === "/if" || l === "/each") {
+      if (t === l)
+        return { nodes: r, index: n };
+      r.push({ type: "text", value: `{{${l}}}` });
       continue;
     }
-    if (c.startsWith("#if ")) {
-      const a = g(e, i, "/if");
-      s.push({
+    if (l.startsWith("#if ")) {
+      const f = S(s, n, "/if");
+      r.push({
         type: "if",
-        condition: c.slice(4).trim(),
-        children: a.nodes
-      }), i = a.index;
+        condition: l.slice(4).trim(),
+        children: f.nodes
+      }), n = f.index;
       continue;
     }
-    if (c.startsWith("#each ")) {
-      const a = g(e, i, "/each");
-      s.push({
+    if (l.startsWith("#each ")) {
+      const f = S(s, n, "/each");
+      r.push({
         type: "each",
-        source: c.slice(6).trim(),
-        children: a.nodes
-      }), i = a.index;
+        source: l.slice(6).trim(),
+        children: f.nodes
+      }), n = f.index;
       continue;
     }
-    s.push({ type: "expr", value: c });
+    r.push({ type: "expr", value: l });
   }
-  return { nodes: s, index: i };
-}, y = (e, t) => {
-  let r = "";
-  for (const s of e) {
-    if (s.type === "text") {
-      r += s.value;
-      continue;
-    }
-    if (s.type === "expr") {
-      r += k(m(s.value, t));
-      continue;
-    }
-    if (s.type === "if") {
-      m(s.condition, t) && (r += y(s.children, t));
-      continue;
-    }
-    const i = m(s.source, t);
-    if (Array.isArray(i))
-      for (const n of i) {
-        const o = Object.create(t);
-        o.__item = n, r += y(s.children, o);
-      }
-  }
-  return r;
-}, W = (e) => {
-  const t = g(e).nodes;
-  return (r) => y(t, r);
-};
-function D(e, t = !1) {
-  return window.__TAURI_INTERNALS__.transformCallback(e, t);
-}
-async function l(e, t = {}, r) {
-  return window.__TAURI_INTERNALS__.invoke(e, t, r);
-}
-function I(e, t = "asset") {
-  return window.__TAURI_INTERNALS__.convertFileSrc(e, t);
-}
-var E;
-(function(e) {
-  e.WINDOW_RESIZED = "tauri://resize", e.WINDOW_MOVED = "tauri://move", e.WINDOW_CLOSE_REQUESTED = "tauri://close-requested", e.WINDOW_DESTROYED = "tauri://destroyed", e.WINDOW_FOCUS = "tauri://focus", e.WINDOW_BLUR = "tauri://blur", e.WINDOW_SCALE_FACTOR_CHANGED = "tauri://scale-change", e.WINDOW_THEME_CHANGED = "tauri://theme-changed", e.WINDOW_CREATED = "tauri://window-created", e.WEBVIEW_CREATED = "tauri://webview-created", e.DRAG_ENTER = "tauri://drag-enter", e.DRAG_OVER = "tauri://drag-over", e.DRAG_DROP = "tauri://drag-drop", e.DRAG_LEAVE = "tauri://drag-leave";
-})(E || (E = {}));
-async function U(e, t) {
-  window.__TAURI_EVENT_PLUGIN_INTERNALS__.unregisterListener(e, t), await l("plugin:event|unlisten", {
-    event: e,
-    eventId: t
-  });
-}
-async function u(e, t, r) {
-  var s;
-  const i = (s = void 0) !== null && s !== void 0 ? s : { kind: "Any" };
-  return l("plugin:event|listen", {
-    event: e,
-    target: i,
-    handler: D(t)
-  }).then((n) => async () => U(e, n));
-}
-const C = "pack-tcp-socket-open", v = "pack-tcp-socket-data", O = "pack-tcp-socket-close", F = 5e3, x = (e) => {
+  return { nodes: r, index: n };
+}, R = (s, e) => {
   let t = "";
-  for (let r = 0; r < e.length; r += 1)
-    t += String.fromCharCode(e[r]);
-  return btoa(t);
-}, $ = (e) => {
-  const t = atob(e), r = new Uint8Array(t.length);
-  for (let s = 0; s < t.length; s += 1)
-    r[s] = t.charCodeAt(s);
-  return r;
-}, P = (e) => e instanceof Uint8Array ? e : e instanceof ArrayBuffer ? new Uint8Array(e) : Uint8Array.from(e), N = () => typeof crypto < "u" && typeof crypto.randomUUID == "function" ? crypto.randomUUID() : `tcp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-class M {
-  constructor(t, r) {
-    this.hasLocalhostAccess = r, this.isConnected = !1, this.connecting = null, this.tauriListenersReady = null, this.tauriUnlisteners = [], this.listeners = {
-      open: /* @__PURE__ */ new Set(),
-      data: /* @__PURE__ */ new Set(),
-      close: /* @__PURE__ */ new Set(),
-      error: /* @__PURE__ */ new Set()
-    }, this.host = String(t.host ?? "").trim(), this.port = Number(t.port), this.sessionId = N();
-  }
-  get connected() {
-    return this.isConnected;
-  }
-  async connect() {
-    if (!this.hasLocalhostAccess)
-      throw new Error("TCP socket access requires the Allow localhost access permission.");
-    if (!this.isConnected) {
-      if (this.connecting)
-        return this.connecting;
-      if (!this.host || !Number.isInteger(this.port) || this.port < 1 || this.port > 65535)
-        throw new Error("A valid TCP socket host and port are required.");
-      this.connecting = this.connectInternal();
-      try {
-        await this.connecting;
-      } finally {
-        this.connecting = null;
-      }
+  for (const r of s) {
+    if (r.type === "text") {
+      t += r.value;
+      continue;
     }
-  }
-  async send(t) {
-    if (!this.isConnected)
-      throw new Error("TCP socket is not connected.");
-    await l("pack_tcp_socket_write", {
-      sessionId: this.sessionId,
-      dataBase64: x(P(t)),
-      allowLocalhostAccess: this.hasLocalhostAccess
-    });
-  }
-  async write(t) {
-    await this.send(t);
-  }
-  async close() {
-    try {
-      await l("pack_tcp_socket_disconnect", { sessionId: this.sessionId });
-    } finally {
-      this.isConnected = !1, this.teardownTauriListeners();
+    if (r.type === "expr") {
+      t += z(k(r.value, e));
+      continue;
     }
-  }
-  on(t, r) {
-    return this.listeners[t].add(r), () => this.listeners[t].delete(r);
-  }
-  async connectInternal() {
-    await this.ensureTauriListeners(), await new Promise(async (t, r) => {
-      let s = !1;
-      const i = setTimeout(() => {
-        s || (s = !0, c(), r(new Error(`TCP socket connection timed out for ${this.host}:${this.port}`)));
-      }, F), n = this.on("open", () => {
-        s || (s = !0, c(), t());
-      }), o = this.on("close", (a) => {
-        s || (s = !0, c(), r(new Error(a.error ?? "TCP socket closed before opening.")));
-      }), c = () => {
-        clearTimeout(i), n(), o();
-      };
-      try {
-        await l("pack_tcp_socket_connect", {
-          sessionId: this.sessionId,
-          host: this.host,
-          port: this.port,
-          allowLocalhostAccess: this.hasLocalhostAccess
-        });
-      } catch (a) {
-        if (s) return;
-        s = !0, c(), r(a);
+    if (r.type === "if") {
+      k(r.condition, e) && (t += R(r.children, e));
+      continue;
+    }
+    const n = k(r.source, e);
+    if (Array.isArray(n))
+      for (const o of n) {
+        const c = Object.create(e);
+        c.__item = o, t += R(r.children, c);
       }
-    });
   }
-  async ensureTauriListeners() {
-    return this.tauriListenersReady ? this.tauriListenersReady : (this.tauriListenersReady = (async () => {
-      this.tauriUnlisteners = [
-        await u(C, (t) => {
-          t.payload.sessionId === this.sessionId && (this.isConnected = !0, this.emit("open", {
-            host: this.host,
-            port: this.port
-          }));
-        }),
-        await u(v, (t) => {
-          if (t.payload.sessionId === this.sessionId)
-            try {
-              this.emit("data", $(t.payload.dataBase64));
-            } catch (r) {
-              this.emit("error", {
-                host: this.host,
-                port: this.port,
-                error: r instanceof Error ? r.message : "Invalid TCP socket data."
-              });
-            }
-        }),
-        await u(O, (t) => {
-          t.payload.sessionId === this.sessionId && (this.isConnected = !1, t.payload.error && this.emit("error", {
-            host: this.host,
-            port: this.port,
-            error: t.payload.error
-          }), this.emit("close", {
-            host: this.host,
-            port: this.port,
-            error: t.payload.error
-          }));
-        })
-      ];
-    })(), this.tauriListenersReady);
-  }
-  teardownTauriListeners() {
-    for (const t of this.tauriUnlisteners)
+  return t;
+}, J = (s) => {
+  const e = S(s).nodes;
+  return (t) => R(e, t);
+}, Q = (s) => {
+  if (typeof s != "function")
+    return !1;
+  const e = s;
+  return e._isSignal === !0 && typeof e.set == "function" && typeof e.subscribe == "function";
+}, A = (s) => {
+  let e = s;
+  const t = /* @__PURE__ */ new Set(), r = (() => e);
+  return r._isSignal = !0, r.set = (n) => {
+    if (!Object.is(e, n)) {
+      e = n;
+      for (const o of t)
+        o(e);
+    }
+  }, r.update = (n) => {
+    r.set(n(e));
+  }, r.subscribe = (n) => (t.add(n), () => t.delete(n)), r;
+}, X = /* @__PURE__ */ new Set([
+  // Worker/message-channel plumbing the RPC layer itself needs.
+  "self",
+  "postMessage",
+  "addEventListener",
+  "removeEventListener",
+  "dispatchEvent",
+  "onmessage",
+  "onmessageerror",
+  "onerror",
+  "onunhandledrejection",
+  "onrejectionhandled",
+  "name",
+  "close",
+  // Timers / scheduling.
+  "setTimeout",
+  "clearTimeout",
+  "setInterval",
+  "clearInterval",
+  "queueMicrotask",
+  // Pure computation / encoding -- no network, no storage, no cross-context reach.
+  "crypto",
+  "Crypto",
+  "CryptoKey",
+  "SubtleCrypto",
+  "TextEncoder",
+  "TextDecoder",
+  "structuredClone",
+  "atob",
+  "btoa",
+  "URL",
+  "URLSearchParams",
+  "AbortController",
+  "AbortSignal",
+  "console",
+  "performance",
+  "Performance",
+  "PerformanceEntry",
+  "PerformanceMark",
+  "PerformanceMeasure",
+  // Standard ECMAScript built-ins.
+  "Object",
+  "Array",
+  "Function",
+  "Boolean",
+  "Symbol",
+  "Error",
+  "EvalError",
+  "RangeError",
+  "ReferenceError",
+  "SyntaxError",
+  "TypeError",
+  "URIError",
+  "AggregateError",
+  "Number",
+  "BigInt",
+  "Math",
+  "Date",
+  "String",
+  "RegExp",
+  "JSON",
+  "Promise",
+  "Proxy",
+  "Reflect",
+  "Map",
+  "Set",
+  "WeakMap",
+  "WeakSet",
+  "WeakRef",
+  "FinalizationRegistry",
+  "ArrayBuffer",
+  "SharedArrayBuffer",
+  "DataView",
+  "Int8Array",
+  "Uint8Array",
+  "Uint8ClampedArray",
+  "Int16Array",
+  "Uint16Array",
+  "Int32Array",
+  "Uint32Array",
+  "Float32Array",
+  "Float64Array",
+  "BigInt64Array",
+  "BigUint64Array",
+  "globalThis",
+  "undefined",
+  "NaN",
+  "Infinity",
+  "parseInt",
+  "parseFloat",
+  "isNaN",
+  "isFinite",
+  "encodeURIComponent",
+  "decodeURIComponent",
+  "encodeURI",
+  "decodeURI"
+]), Y = () => {
+  const s = self;
+  for (const e of Object.getOwnPropertyNames(s))
+    if (!X.has(e))
       try {
-        t();
+        delete s[e];
       } catch {
       }
-    this.tauriUnlisteners = [], this.tauriListenersReady = null;
-  }
-  emit(t, r) {
-    for (const s of this.listeners[t])
-      s(r);
-  }
-}
-const V = (e) => {
-  if (typeof e != "function")
-    return !1;
-  const t = e;
-  return t._isSignal === !0 && typeof t.set == "function" && typeof t.subscribe == "function";
-}, d = (e) => {
-  let t = e;
-  const r = /* @__PURE__ */ new Set(), s = (() => t);
-  return s._isSignal = !0, s.set = (i) => {
-    if (!Object.is(t, i)) {
-      t = i;
-      for (const n of r)
-        n(t);
-    }
-  }, s.update = (i) => {
-    s.set(i(t));
-  }, s.subscribe = (i) => (r.add(i), () => r.delete(i)), s;
-}, B = (e, t = "") => l("controller_widget_focus_view", {
-  configuredWidgetId: e,
-  requestId: t
-}), q = async (e, t) => {
-  const r = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  let s = null, i = null;
-  const n = new Promise((o) => {
-    i = o;
-  });
-  try {
-    return s = await u(
-      "displayduck-widget-focus-state-response",
-      (o) => {
-        o.payload.requestId !== r || o.payload.configuredWidgetId !== e || i?.(o.payload.focused === !0);
-      }
-    ), await l("controller_widget_get_focus_state", {
-      configuredWidgetId: e,
-      focusRequestId: t,
-      requestId: r
-    }), await Promise.race([
-      n,
-      new Promise((o) => setTimeout(() => o(!1), 1e3))
-    ]);
-  } finally {
-    s?.();
-  }
-}, H = (e, t, r) => l("controller_widget_set_focus_requirement", {
-  configuredWidgetId: e,
-  required: t,
-  requestId: r
-}), j = (e, t) => {
-  const r = [];
-  for (const s of Object.keys(e)) {
-    const i = e[s];
-    V(i) && r.push(i.subscribe(() => t()));
+};
+Y();
+const Z = (s, e) => {
+  const t = [];
+  for (const r of Object.keys(s)) {
+    const n = s[r];
+    Q(n) && t.push(n.subscribe(() => e()));
   }
   return () => {
-    for (const s of r)
-      s();
+    for (const r of t)
+      r();
   };
-}, G = (e, t) => new Proxy(
-  { payload: t },
+}, ee = (s, e) => new Proxy(
+  { payload: e },
   {
-    get(r, s) {
-      if (typeof s != "string")
+    get(t, r) {
+      if (typeof r != "string")
         return;
-      if (s in r)
-        return r[s];
-      const i = e[s];
-      return typeof i == "function" ? i.bind(e) : i;
+      if (r in t)
+        return t[r];
+      const n = s[r];
+      return typeof n == "function" ? n.bind(s) : n;
     },
-    has(r, s) {
-      return typeof s != "string" ? !1 : s in r || s in e;
+    has(t, r) {
+      return typeof r != "string" ? !1 : r in t || r in s;
     }
   }
-), z = ["src", "href", "poster"], J = "{{pack-install-path}}/", _ = "{{ASSETS}}", K = (e) => {
-  const t = e.trim();
-  return t.length === 0 || t.startsWith("data:") || t.startsWith("blob:") || t.startsWith("http://") || t.startsWith("https://") || t.startsWith("file:") || t.startsWith("asset:") || t.startsWith("mailto:") || t.startsWith("tel:") || t.startsWith("javascript:") || t.startsWith("//") || t.startsWith("/") || t.startsWith("#");
-}, Q = (e) => {
-  const t = e.trim();
-  if (!t)
-    return null;
-  if (!K(t))
-    return t.replace(/^\.\/+/, "").replace(/^\/+/, "");
-  if (t.startsWith("http://") || t.startsWith("https://"))
-    try {
-      const r = new URL(t);
-      if (r.origin === window.location.origin)
-        return `${r.pathname}${r.search}${r.hash}`.replace(/^\/+/, "");
-    } catch {
-      return null;
-    }
-  return null;
-}, X = (e, t) => {
-  const r = e.replaceAll("\\", "/").replace(/\/+$/, ""), s = `${r}/${t.trim()}`, i = s.split("/"), n = [];
-  for (const o of i) {
-    if (!o || o === ".") {
-      n.length === 0 && s.startsWith("/") && n.push("");
-      continue;
-    }
-    if (o === "..") {
-      (n.length > 1 || n.length === 1 && n[0] !== "") && n.pop();
-      continue;
-    }
-    n.push(o);
-  }
-  return n.join("/") || r;
-}, f = (e, t) => {
-  const r = Q(t);
-  if (!e || !r)
-    return t;
-  try {
-    return I(X(e, r));
-  } catch {
-    return t;
-  }
-}, Y = (e) => {
-  const t = e.trim().replaceAll("\\", "/").replace(/\/+$/, "");
-  if (!t)
-    return "";
-  try {
-    return I(t);
-  } catch {
-    return t;
-  }
-}, Z = (e, t) => e.split(",").map((r) => {
-  const s = r.trim();
-  if (!s)
+), C = "{{ASSETS}}", te = /\{\{pack-install-path\}\}\/([^"')\s]+)/g, P = (s, e) => {
+  const t = e.trim().replace(/^\.\/+/, "").replace(/^\/+/, "");
+  return !s || !t ? e : `${s.replace(/\/+$/, "")}/${t}`;
+}, _ = (s, e) => {
+  if (!e)
     return s;
-  const [i, n] = s.split(/\s+/, 2), o = f(t, i);
-  return n ? `${o} ${n}` : o;
-}).join(", "), tt = (e, t) => e.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (r, s, i) => {
-  const n = f(t, i);
-  return n === i ? r : `url("${n}")`;
-}), w = (e, t) => {
-  for (const i of z) {
-    const n = e.getAttribute(i);
-    if (!n)
-      continue;
-    const o = f(t, n);
-    o !== n && e.setAttribute(i, o);
+  let t = s;
+  return t.includes(C) && (t = t.replaceAll(C, e)), t.replace(te, (r, n) => P(e, n));
+};
+class re {
+  constructor(e, t) {
+    this.rpc = e, this.selector = t;
   }
-  const r = e.getAttribute("srcset");
-  if (r) {
-    const i = Z(r, t);
-    i !== r && e.setAttribute("srcset", i);
+  setText(e) {
+    this.rpc.emit("dom.setText", { selector: this.selector, text: e });
   }
-  const s = e.getAttribute("style");
-  if (s) {
-    const i = tt(s, t);
-    i !== s && e.setAttribute("style", i);
+  setAttribute(e, t) {
+    this.rpc.emit("dom.setAttribute", { selector: this.selector, name: e, value: t });
   }
-}, A = (e, t) => {
-  if (t) {
-    e instanceof Element && w(e, t);
-    for (const r of Array.from(e.querySelectorAll("*")))
-      w(r, t);
+  removeAttribute(e) {
+    this.rpc.emit("dom.removeAttribute", { selector: this.selector, name: e });
   }
-}, S = (e, t) => {
-  if (!t)
-    return e;
-  let r = e;
-  const s = Y(t);
-  return s && r.includes(_) && (r = r.replaceAll(_, s)), r.includes(J) ? r.replace(/\{\{pack-install-path\}\}\/([^"')\s]+)/g, (i, n) => f(t, n)) : r;
-}, et = (e) => {
-  const t = /@font-face\s*\{[^{}]*\}/gi, r = e.match(t)?.join(`
-`) ?? "";
-  return {
-    scopedStyles: r ? e.replace(t, "") : e,
-    fontStyles: r
-  };
-}, st = (e, t) => class {
-  constructor({
-    mount: s,
-    payload: i,
-    setLoading: n
-  }) {
-    this.cleanups = [], this.hasRendered = !1, this.renderScheduled = !1, this.destroyed = !1, this.globalFontStyle = null, this.focusRequestId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`, this.widgetDirectory = "", this.mount = s, this.payload = i ?? {}, this.setLoading = typeof n == "function" ? n : (() => {
-    }), this.assetObserver = new MutationObserver((o) => {
-      if (this.widgetDirectory)
-        for (const c of o) {
-          if (c.type === "attributes" && c.target instanceof Element) {
-            w(c.target, this.widgetDirectory);
-            continue;
-          }
-          for (const a of Array.from(c.addedNodes))
-            a instanceof Element && A(a, this.widgetDirectory);
-        }
-    }), this.logic = new e({
-      mount: s,
-      payload: this.payload,
-      setLoading: (o) => this.setLoading(!!o),
-      focusWidgetView: () => B(
-        String(this.payload?.configuredWidgetId ?? "").trim(),
-        this.focusRequestId
-      ),
-      isWidgetViewFocused: () => q(
-        String(this.payload?.configuredWidgetId ?? "").trim(),
-        this.focusRequestId
-      ),
-      setRequireFocus: (o) => H(
-        String(this.payload?.configuredWidgetId ?? "").trim(),
-        !!o,
-        this.focusRequestId
-      ),
-      createTcpSocket: (o) => new M(
-        o,
-        this.hasLocalhostAccessPermission()
-      ),
-      on: (o, c, a) => this.on(o, c, a)
-    }), this.cleanupSignalSubscriptions = j(this.logic, () => this.scheduleRender()), this.assetObserver.observe(this.mount, {
-      subtree: !0,
-      childList: !0,
-      attributes: !0,
-      attributeFilter: ["src", "href", "poster", "srcset", "style"]
-    });
+  setStyle(e, t) {
+    this.rpc.emit("dom.setStyle", { selector: this.selector, property: e, value: t });
   }
-  onInit() {
-    this.render(), this.logic.onInit?.();
+  addClass(...e) {
+    this.rpc.emit("dom.addClass", { selector: this.selector, names: e });
   }
-  onUpdate(s) {
-    this.payload = s ?? {}, this.logic.onUpdate?.(this.payload), this.render();
+  removeClass(...e) {
+    this.rpc.emit("dom.removeClass", { selector: this.selector, names: e });
   }
-  onDestroy() {
-    for (this.destroyed = !0, this.renderScheduled = !1, this.globalFontStyle?.remove(), this.globalFontStyle = null, this.cleanupSignalSubscriptions(); this.cleanups.length > 0; )
-      this.cleanups.pop()?.();
-    this.assetObserver.disconnect(), this.logic.onDestroy?.(), this.mount.innerHTML = "", this.hasRendered = !1;
+  toggleClass(e, t) {
+    this.rpc.emit("dom.toggleClass", { selector: this.selector, name: e, on: t });
   }
-  hasLocalhostAccessPermission() {
-    const s = this.payload?.config;
-    return !!(s && typeof s == "object" && s.allowEventAccess === !0);
+  async getRect() {
+    return this.rpc.call("dom.getRect", { selector: this.selector });
   }
-  render() {
-    this.renderScheduled = !1;
-    const s = G(this.logic, this.payload);
-    this.widgetDirectory = String(
-      this.payload?.widgetDirectory ?? this.payload?.directory ?? ""
-    ).trim();
-    const i = S(t.template, this.widgetDirectory), n = S(t.styles, this.widgetDirectory), { scopedStyles: o, fontStyles: c } = et(n);
-    this.syncGlobalFontStyle(c);
-    const p = W(i)(s), h = `<style>${o}</style>${p}`;
-    this.hasRendered ? this.reconcileMarkup(h) : (this.mount.innerHTML = h, this.hasRendered = !0), this.mount.setAttribute("data-displayduck-render-empty", p.trim().length === 0 ? "true" : "false"), A(this.mount, this.widgetDirectory), this.logic.afterRender?.();
+}
+let se = class {
+  get config() {
+    return this._getConfig();
   }
-  syncGlobalFontStyle(s) {
-    if (!s) {
-      this.globalFontStyle?.remove(), this.globalFontStyle = null;
-      return;
-    }
-    this.globalFontStyle || (this.globalFontStyle = this.mount.ownerDocument.createElement("style"), this.globalFontStyle.dataset.displayduckPackFonts = "true", this.mount.ownerDocument.head.appendChild(this.globalFontStyle)), this.globalFontStyle.textContent !== s && (this.globalFontStyle.textContent = s);
+  on(e, t, r) {
+    return this._onRegister(e, t, r);
   }
-  scheduleRender() {
-    this.renderScheduled || this.destroyed || (this.renderScheduled = !0, queueMicrotask(() => {
-      !this.destroyed && this.renderScheduled && this.render();
-    }));
-  }
-  reconcileMarkup(s) {
-    const i = document.createElement("div");
-    i.innerHTML = s, this.reconcileChildren(this.mount, i);
-  }
-  reconcileChildren(s, i) {
-    const n = Array.from(s.childNodes), o = Array.from(i.childNodes), c = Math.min(n.length, o.length);
-    for (let a = 0; a < c; a += 1)
-      this.reconcileNode(n[a], o[a]);
-    for (let a = c; a < o.length; a += 1)
-      s.appendChild(o[a].cloneNode(!0));
-    for (let a = n.length - 1; a >= o.length; a -= 1)
-      n[a].remove();
-  }
-  reconcileNode(s, i) {
-    if (s.nodeType !== i.nodeType) {
-      s.replaceWith(i.cloneNode(!0));
-      return;
-    }
-    if (s.nodeType === Node.TEXT_NODE) {
-      s.nodeValue !== i.nodeValue && (s.nodeValue = i.nodeValue);
-      return;
-    }
-    if (!(!(s instanceof Element) || !(i instanceof Element))) {
-      if (s.tagName !== i.tagName) {
-        s.replaceWith(i.cloneNode(!0));
-        return;
-      }
-      for (const n of Array.from(s.attributes))
-        i.hasAttribute(n.name) || s.removeAttribute(n.name);
-      for (const n of Array.from(i.attributes))
-        s.getAttribute(n.name) !== n.value && s.setAttribute(n.name, n.value);
-      this.reconcileChildren(s, i);
-    }
-  }
-  on(s, i, n) {
-    const o = (a) => {
-      const h = a.target?.closest(i);
-      !h || !this.mount.contains(h) || n(a, h);
-    };
-    this.mount.addEventListener(s, o);
-    const c = () => this.mount.removeEventListener(s, o);
-    return this.cleanups.push(c), c;
+  /** Internal: called once by createWidgetClass() right after construction. */
+  _attach(e) {
+    this.dom = e.dom, this.assets = e.assets, this.network = e.network, this.media = e.media, this.permissions = e.permissions, this.app = e.app, this._getConfig = e.getConfig, this._onRegister = e.onRegister;
   }
 };
-async function rt(e, t = {}, r) {
-  return window.__TAURI_INTERNALS__.invoke(e, t, r);
-}
-const T = (e) => {
-  const t = e.config;
-  return t && typeof t == "object" ? t : {};
-}, it = (e) => {
-  const t = e.config;
-  return !!(t && typeof t == "object" && t.allowEventAccess === !0);
-}, nt = (e) => {
+const ne = (s, e) => {
+  const t = K();
+  let r = null, n = {}, o = {}, c = "", l = [], f = [], p = !1, g = !1, U = () => {
+  };
+  const y = /* @__PURE__ */ new Map();
+  let I = null;
+  const L = (i, a, d) => {
+    let u = y.get(i);
+    u || (u = /* @__PURE__ */ new Map(), y.set(i, u));
+    let h = u.get(a);
+    return h || (h = /* @__PURE__ */ new Set(), u.set(a, h), t.emit("on.register", { eventName: i, selector: a })), h.add(d), I ??= t.subscribe("dom-event", (v) => {
+      const m = v, b = y.get(m.eventName)?.get(m.selector);
+      if (b)
+        for (const q of [...b])
+          q(m);
+    }), () => {
+      h?.delete(d);
+    };
+  }, W = {
+    fetch: (i) => t.call("network.fetch", { url: i }),
+    fetchAsDataUrl: (i) => t.call("network.fetchAsDataUrl", { url: i }),
+    checkIframeEmbeddable: (i) => t.call("app.checkIframeEmbeddable", { url: i })
+  }, w = /* @__PURE__ */ new Map();
+  let x = null;
+  const N = {
+    playHls: (i) => t.call("media.playHls", { url: i }),
+    stop: () => t.call("media.stop"),
+    setVolume: (i) => t.call("media.setVolume", { volume: i }),
+    setMuted: (i) => t.call("media.setMuted", { muted: i }),
+    on: (i, a) => {
+      let d = w.get(i);
+      return d || (d = /* @__PURE__ */ new Set(), w.set(i, d)), d.add(a), x ??= t.subscribe("media-event", (u) => {
+        const { eventName: h, detail: v } = u, m = w.get(h);
+        if (m)
+          for (const b of [...m])
+            b(v);
+      }), () => {
+        d?.delete(a);
+      };
+    }
+  }, F = {
+    has: (i) => l.includes(i),
+    get requested() {
+      return f;
+    }
+  }, O = {
+    setLoading: (i) => t.emit("app.setLoading", { loading: i }),
+    focusView: () => t.call("app.focusView")
+  }, $ = {
+    query: (i) => new re(t, i)
+  }, H = {
+    resolve: (i) => P(c, i)
+  }, E = () => {
+    if (p = !1, !r || g)
+      return;
+    const i = ee(r, n), a = _(e.template, c), d = _(e.styles, c), h = J(a)(i);
+    t.emit("render", { html: h, styles: d }), r.afterRender?.();
+  }, j = () => {
+    p || g || (p = !0, queueMicrotask(() => {
+      !g && p && E();
+    }));
+  };
+  t.subscribe("init", (i) => {
+    const a = i;
+    n = a.payload ?? {}, o = a.config ?? {}, c = a.assetsBaseUrl ?? "", l = a.grantedPermissions ?? [], f = a.requestedPermissions ?? [], r = new s(), r._attach({
+      dom: $,
+      assets: H,
+      network: W,
+      media: N,
+      permissions: F,
+      app: O,
+      getConfig: () => o,
+      onRegister: L
+    }), U = Z(r, j), r.onInit?.(), E();
+  }), t.subscribe("payload-update", (i) => {
+    const a = i;
+    n = a.payload ?? {}, o = a.config ?? {}, r?.onUpdate?.(n), E();
+  }), t.subscribe("destroy", () => {
+    g = !0, p = !1, U(), I?.(), x?.(), r?.onDestroy?.();
+  }), t.emit("ready");
+}, ie = (s) => {
   try {
-    const t = new URL(e);
-    if (t.protocol !== "http:" && t.protocol !== "https:") return !1;
-    const r = t.hostname.toLowerCase();
-    return r === "localhost" || r === "127.0.0.1" || r === "[::1]" || r === "::1";
+    const e = new URL(s);
+    if (e.protocol !== "http:" && e.protocol !== "https:") return !1;
+    const t = e.hostname.toLowerCase();
+    return t === "localhost" || t === "127.0.0.1" || t === "[::1]" || t === "::1";
   } catch {
     return !1;
   }
 };
-let ot = class {
-  constructor(t) {
-    this.ctx = t, this.frameUrl = d(null), this.showEmbedError = d(!1), this.embedErrorMessage = d(""), this.refreshTimer = null, this.watchdogTimer = null, this.validationId = 0, this.destroyed = !1, this.payload = t.payload ?? {}, this.config = d(T(t.payload ?? {}));
+let oe = class extends se {
+  constructor() {
+    super(...arguments), this.frameUrl = A(null), this.showEmbedError = A(!1), this.embedErrorMessage = A(""), this.refreshTimer = null, this.watchdogTimer = null, this.validationId = 0, this.destroyed = !1;
   }
   onInit() {
-    this.ctx.on("load", "iframe[data-displayduck-iframe]", (t, r) => {
-      this.onIframeLoad(r);
-    }), this.ctx.on("error", "iframe[data-displayduck-iframe]", () => {
+    this.on("load", "iframe[data-displayduck-iframe]", () => {
+      this.watchdogTimer !== null && (clearTimeout(this.watchdogTimer), this.watchdogTimer = null), this.showEmbedError.set(!1);
+    }), this.on("error", "iframe[data-displayduck-iframe]", () => {
       this.showError("This page could not be loaded in the embedded frame.");
     }), this.updateFrame();
   }
-  onUpdate(t) {
-    this.payload = t ?? {}, this.config.set(T(t ?? {})), this.updateFrame();
+  onUpdate() {
+    this.updateFrame();
   }
   onDestroy() {
     this.destroyed = !0, this.clearTimers();
   }
   updateFrame() {
     this.clearTimers();
-    const t = String(this.config().url ?? "").trim();
-    if (!t) {
+    const e = String(this.config.url ?? "").trim();
+    if (!e) {
       this.frameUrl.set(null), this.showError("Enter a URL in the widget settings.");
       return;
     }
-    const r = it(this.payload);
-    if (nt(t) && !r) {
-      this.frameUrl.set(null), this.showError("Enable localhost access in widget settings.");
+    const t = this.permissions.has("network");
+    if (ie(e) && !t) {
+      this.frameUrl.set(null), this.showError("Enable network access in widget settings.");
       return;
     }
-    const s = ++this.validationId;
-    this.frameUrl.set(t), this.showEmbedError.set(!1), this.embedErrorMessage.set(""), this.watchdogTimer = setTimeout(() => {
-      s === this.validationId && this.showError("The embedded page did not finish loading.");
-    }, 6e3), rt("pack_check_iframe_embeddable", {
-      url: t,
-      allowLocalhostAccess: r
-    }).then((n) => {
-      s !== this.validationId || n?.embeddable !== !1 || this.showError(`${t} doesn't allow to run in an iframe.`);
-    }).catch((n) => {
-      console.warn("[DisplayDuck iFrame] embed preflight failed", n);
+    const r = ++this.validationId;
+    this.frameUrl.set(e), this.showEmbedError.set(!1), this.embedErrorMessage.set(""), this.watchdogTimer = setTimeout(() => {
+      r === this.validationId && this.showError("The embedded page did not finish loading.");
+    }, 6e3), t && this.network.checkIframeEmbeddable(e).then((o) => {
+      r !== this.validationId || o?.embeddable !== !1 || this.showError(`${e} doesn't allow to run in an iframe.`);
+    }).catch((o) => {
+      console.warn("[DisplayDuck iFrame] embed preflight failed", o);
     });
-    const i = Number(this.config().refreshInterval ?? 0);
-    Number.isFinite(i) && i > 0 && (this.refreshTimer = setInterval(() => {
-      const n = t.includes("?") ? "&" : "?";
-      this.frameUrl.set(`${t}${n}displayduck_refresh=${Date.now()}`);
-    }, Math.max(1, i) * 1e3));
+    const n = Number(this.config.refreshInterval ?? 0);
+    Number.isFinite(n) && n > 0 && (this.refreshTimer = setInterval(() => {
+      const o = e.includes("?") ? "&" : "?";
+      this.frameUrl.set(`${e}${o}displayduck_refresh=${Date.now()}`);
+    }, Math.max(1, n) * 1e3));
   }
-  onIframeLoad(t) {
-    if (!this.destroyed) {
-      try {
-        const r = t.contentWindow?.location.href ?? "";
-        if (/^(about:blank|about:srcdoc|chrome-error:|edge-error:)/i.test(r)) {
-          this.showError("This page could not be loaded in the embedded frame.");
-          return;
-        }
-      } catch {
-      }
-      this.watchdogTimer !== null && (clearTimeout(this.watchdogTimer), this.watchdogTimer = null), this.showEmbedError.set(!1);
-    }
-  }
-  showError(t) {
-    this.destroyed || (this.watchdogTimer !== null && (clearTimeout(this.watchdogTimer), this.watchdogTimer = null), this.embedErrorMessage.set(t), this.showEmbedError.set(!0));
+  showError(e) {
+    this.destroyed || (this.watchdogTimer !== null && (clearTimeout(this.watchdogTimer), this.watchdogTimer = null), this.embedErrorMessage.set(e), this.showEmbedError.set(!0));
   }
   clearTimers() {
     this.refreshTimer !== null && clearInterval(this.refreshTimer), this.watchdogTimer !== null && clearTimeout(this.watchdogTimer), this.refreshTimer = null, this.watchdogTimer = null;
   }
 };
-const at = `<div class="iframe-wrapper">
+const ae = `<div class="iframe-wrapper">
   {{#if showEmbedError()}}
     <div class="iframe-error">{{ embedErrorMessage() }}</div>
   {{/if}}
@@ -629,9 +465,9 @@ const at = `<div class="iframe-wrapper">
     {{/if}}
   {{/if}}
 </div>
-`, ct = ".iframe-wrapper{position:relative;width:100%;height:100%;overflow:hidden;background:#fff}.iframe{display:block;width:100%;height:100%;border:0;background:#fff}.iframe-error{display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:1.5em;color:#555;background:#f4f4f4;text-align:center;overflow-wrap:anywhere}", R = st(ot, { template: at, styles: ct }), lt = R, ut = { DisplayDuckWidget: R, Widget: lt };
+`, ce = ".iframe-wrapper{position:relative;width:100%;height:100%;overflow:hidden;background:#fff}.iframe{display:block;width:100%;height:100%;border:0;background:#fff}.iframe-error{display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:1.5em;color:#555;background:#f4f4f4;text-align:center;overflow-wrap:anywhere}", D = ne(oe, { template: ae, styles: ce }), le = D, fe = { DisplayDuckWidget: D, Widget: le };
 export {
-  R as DisplayDuckWidget,
-  lt as Widget,
-  ut as default
+  D as DisplayDuckWidget,
+  le as Widget,
+  fe as default
 };

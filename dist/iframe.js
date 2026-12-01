@@ -1,21 +1,14 @@
-const B = () => typeof crypto < "u" && typeof crypto.randomUUID == "function" ? crypto.randomUUID() : `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-class V {
+const Y = () => typeof crypto < "u" && typeof crypto.randomUUID == "function" ? crypto.randomUUID() : `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+class Z {
+  pending = /* @__PURE__ */ new Map();
+  subscribers = /* @__PURE__ */ new Map();
   constructor() {
-    this.pending = /* @__PURE__ */ new Map(), this.subscribers = /* @__PURE__ */ new Map(), this.handleMessage = (e) => {
-      const t = e.data;
-      if (!(!t || typeof t != "object")) {
-        if (t.kind === "response") {
-          this.handleResponse(t);
-          return;
-        }
-        t.kind === "push" && this.handlePush(t);
-      }
-    }, self.addEventListener("message", this.handleMessage);
+    self.addEventListener("message", this.handleMessage);
   }
   call(e, t) {
-    const r = B(), n = { kind: "request", id: r, method: e, params: t };
-    return new Promise((o, c) => {
-      this.pending.set(r, { resolve: o, reject: c }), self.postMessage(n);
+    const r = Y(), n = { kind: "request", id: r, method: e, params: t };
+    return new Promise((a, l) => {
+      this.pending.set(r, { resolve: a, reject: l }), self.postMessage(n);
     });
   }
   emit(e, t) {
@@ -28,6 +21,16 @@ class V {
       r?.delete(t);
     };
   }
+  handleMessage = (e) => {
+    const t = e.data;
+    if (!(!t || typeof t != "object")) {
+      if (t.kind === "response") {
+        this.handleResponse(t);
+        return;
+      }
+      t.kind === "push" && this.handlePush(t);
+    }
+  };
   handleResponse(e) {
     const t = this.pending.get(e.id);
     t && (this.pending.delete(e.id), e.ok ? t.resolve(e.result) : t.reject(new Error(e.error ?? "RPC call failed.")));
@@ -40,101 +43,101 @@ class V {
   }
 }
 let T = null;
-const K = () => (T || (T = new V()), T), M = /* @__PURE__ */ new Map(), z = (s) => String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;"), G = (s) => {
-  const e = M.get(s);
+const ee = () => (T || (T = new Z()), T), D = /* @__PURE__ */ new Map(), te = (i) => String(i ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;"), re = (i) => {
+  const e = D.get(i);
   if (e)
     return e;
-  const t = s.replace(/\bthis\b/g, "__item"), r = new Function("scope", `with (scope) { return (${t}); }`);
-  return M.set(s, r), r;
-}, k = (s, e) => {
+  const t = i.replace(/\bthis\b/g, "__item"), r = new Function("scope", `with (scope) { return (${t}); }`);
+  return D.set(i, r), r;
+}, A = (i, e) => {
   try {
-    return G(s)(e);
+    return re(i)(e);
   } catch {
     return "";
   }
-}, S = (s, e = 0, t) => {
+}, U = (i, e = 0, t) => {
   const r = [];
   let n = e;
-  for (; n < s.length; ) {
-    const o = s.indexOf("{{", n);
-    if (o === -1)
-      return r.push({ type: "text", value: s.slice(n) }), { nodes: r, index: s.length };
-    o > n && r.push({ type: "text", value: s.slice(n, o) });
-    const c = s.indexOf("}}", o + 2);
-    if (c === -1)
-      return r.push({ type: "text", value: s.slice(o) }), { nodes: r, index: s.length };
-    const l = s.slice(o + 2, c).trim();
-    if (n = c + 2, l === "/if" || l === "/each") {
-      if (t === l)
+  for (; n < i.length; ) {
+    const a = i.indexOf("{{", n);
+    if (a === -1)
+      return r.push({ type: "text", value: i.slice(n) }), { nodes: r, index: i.length };
+    a > n && r.push({ type: "text", value: i.slice(n, a) });
+    const l = i.indexOf("}}", a + 2);
+    if (l === -1)
+      return r.push({ type: "text", value: i.slice(a) }), { nodes: r, index: i.length };
+    const d = i.slice(a + 2, l).trim();
+    if (n = l + 2, d === "/if" || d === "/each") {
+      if (t === d)
         return { nodes: r, index: n };
-      r.push({ type: "text", value: `{{${l}}}` });
+      r.push({ type: "text", value: `{{${d}}}` });
       continue;
     }
-    if (l.startsWith("#if ")) {
-      const f = S(s, n, "/if");
+    if (d.startsWith("#if ")) {
+      const f = U(i, n, "/if");
       r.push({
         type: "if",
-        condition: l.slice(4).trim(),
+        condition: d.slice(4).trim(),
         children: f.nodes
       }), n = f.index;
       continue;
     }
-    if (l.startsWith("#each ")) {
-      const f = S(s, n, "/each");
+    if (d.startsWith("#each ")) {
+      const f = U(i, n, "/each");
       r.push({
         type: "each",
-        source: l.slice(6).trim(),
+        source: d.slice(6).trim(),
         children: f.nodes
       }), n = f.index;
       continue;
     }
-    r.push({ type: "expr", value: l });
+    r.push({ type: "expr", value: d });
   }
   return { nodes: r, index: n };
-}, R = (s, e) => {
+}, I = (i, e) => {
   let t = "";
-  for (const r of s) {
+  for (const r of i) {
     if (r.type === "text") {
       t += r.value;
       continue;
     }
     if (r.type === "expr") {
-      t += z(k(r.value, e));
+      t += te(A(r.value, e));
       continue;
     }
     if (r.type === "if") {
-      k(r.condition, e) && (t += R(r.children, e));
+      A(r.condition, e) && (t += I(r.children, e));
       continue;
     }
-    const n = k(r.source, e);
+    const n = A(r.source, e);
     if (Array.isArray(n))
-      for (const o of n) {
-        const c = Object.create(e);
-        c.__item = o, t += R(r.children, c);
+      for (const a of n) {
+        const l = Object.create(e);
+        l.__item = a, t += I(r.children, l);
       }
   }
   return t;
-}, J = (s) => {
-  const e = S(s).nodes;
-  return (t) => R(e, t);
-}, Q = (s) => {
-  if (typeof s != "function")
+}, se = (i) => {
+  const e = U(i).nodes;
+  return (t) => I(e, t);
+}, ie = (i) => {
+  if (typeof i != "function")
     return !1;
-  const e = s;
+  const e = i;
   return e._isSignal === !0 && typeof e.set == "function" && typeof e.subscribe == "function";
-}, A = (s) => {
-  let e = s;
+}, S = (i) => {
+  let e = i;
   const t = /* @__PURE__ */ new Set(), r = (() => e);
   return r._isSignal = !0, r.set = (n) => {
     if (!Object.is(e, n)) {
       e = n;
-      for (const o of t)
-        o(e);
+      for (const a of t)
+        a(e);
     }
   }, r.update = (n) => {
     r.set(n(e));
   }, r.subscribe = (n) => (t.add(n), () => t.delete(n)), r;
-}, X = /* @__PURE__ */ new Set([
+}, ne = /* @__PURE__ */ new Set([
   // Worker/message-channel plumbing the RPC layer itself needs.
   "self",
   "postMessage",
@@ -168,6 +171,10 @@ const K = () => (T || (T = new V()), T), M = /* @__PURE__ */ new Map(), z = (s) 
   "URLSearchParams",
   "AbortController",
   "AbortSignal",
+  // Pure string -> detached-tree parsing, no network/storage/rendering side
+  // effects (parsed <script> tags are inert) -- safe to keep in a worker.
+  "DOMParser",
+  "XMLSerializer",
   "console",
   "performance",
   "Performance",
@@ -230,27 +237,27 @@ const K = () => (T || (T = new V()), T), M = /* @__PURE__ */ new Map(), z = (s) 
   "decodeURIComponent",
   "encodeURI",
   "decodeURI"
-]), Y = () => {
-  const s = self;
-  for (const e of Object.getOwnPropertyNames(s))
-    if (!X.has(e))
+]), oe = () => {
+  const i = self;
+  for (const e of Object.getOwnPropertyNames(i))
+    if (!ne.has(e))
       try {
-        delete s[e];
+        delete i[e];
       } catch {
       }
 };
-Y();
-const Z = (s, e) => {
+oe();
+const ae = (i, e) => {
   const t = [];
-  for (const r of Object.keys(s)) {
-    const n = s[r];
-    Q(n) && t.push(n.subscribe(() => e()));
+  for (const r of Object.keys(i)) {
+    const n = i[r];
+    ie(n) && t.push(n.subscribe(() => e()));
   }
   return () => {
     for (const r of t)
       r();
   };
-}, ee = (s, e) => new Proxy(
+}, ce = (i, e) => new Proxy(
   { payload: e },
   {
     get(t, r) {
@@ -258,23 +265,23 @@ const Z = (s, e) => {
         return;
       if (r in t)
         return t[r];
-      const n = s[r];
-      return typeof n == "function" ? n.bind(s) : n;
+      const n = i[r];
+      return typeof n == "function" ? n.bind(i) : n;
     },
     has(t, r) {
-      return typeof r != "string" ? !1 : r in t || r in s;
+      return typeof r != "string" ? !1 : r in t || r in i;
     }
   }
-), C = "{{ASSETS}}", te = /\{\{pack-install-path\}\}\/([^"')\s]+)/g, P = (s, e) => {
+), L = "{{ASSETS}}", le = /\{\{pack-install-path\}\}\/([^"')\s]+)/g, W = (i, e) => {
   const t = e.trim().replace(/^\.\/+/, "").replace(/^\/+/, "");
-  return !s || !t ? e : `${s.replace(/\/+$/, "")}/${t}`;
-}, _ = (s, e) => {
+  return !i || !t ? e : `${i.replace(/\/+$/, "")}/${t}`;
+}, F = (i, e) => {
   if (!e)
-    return s;
-  let t = s;
-  return t.includes(C) && (t = t.replaceAll(C, e)), t.replace(te, (r, n) => P(e, n));
+    return i;
+  let t = i;
+  return t.includes(L) && (t = t.replaceAll(L, e)), t.replace(le, (r, n) => W(e, n));
 };
-class re {
+class de {
   constructor(e, t) {
     this.rpc = e, this.selector = t;
   }
@@ -303,101 +310,168 @@ class re {
     return this.rpc.call("dom.getRect", { selector: this.selector });
   }
 }
-let se = class {
+let ue = class {
+  dom;
+  assets;
+  network;
+  media;
+  audio;
+  metrics;
+  storage;
+  permissions;
+  app;
+  _getConfig;
+  _getPayload;
+  _onRegister;
+  _onResizeRegister;
   get config() {
     return this._getConfig();
+  }
+  /** The full payload the host mounted this widget with (id, name,
+   * directory, configuredWidgetId, config) -- most packs only need
+   * `config`, but this is available for cases that need the widget's own
+   * identity, e.g. distinguishing which manifest entry a shared bundle is
+   * running as. */
+  get payload() {
+    return this._getPayload();
   }
   on(e, t, r) {
     return this._onRegister(e, t, r);
   }
+  /** Pushed by the host's real ResizeObserver on the mount element -- a
+   * worker can't do a synchronous getBoundingClientRect() read cheaply
+   * (every read would be a round-trip), so this is push, not pull. */
+  onResize(e) {
+    return this._onResizeRegister(e);
+  }
   /** Internal: called once by createWidgetClass() right after construction. */
   _attach(e) {
-    this.dom = e.dom, this.assets = e.assets, this.network = e.network, this.media = e.media, this.permissions = e.permissions, this.app = e.app, this._getConfig = e.getConfig, this._onRegister = e.onRegister;
+    this.dom = e.dom, this.assets = e.assets, this.network = e.network, this.media = e.media, this.audio = e.audio, this.metrics = e.metrics, this.storage = e.storage, this.permissions = e.permissions, this.app = e.app, this._getConfig = e.getConfig, this._getPayload = e.getPayload, this._onRegister = e.onRegister, this._onResizeRegister = e.onResizeRegister;
   }
 };
-const ne = (s, e) => {
-  const t = K();
-  let r = null, n = {}, o = {}, c = "", l = [], f = [], p = !1, g = !1, U = () => {
+const he = (i, e) => {
+  const t = ee();
+  let r = null, n = {}, a = {}, l = "", d = [], f = [], g = !1, b = !1, M = () => {
   };
-  const y = /* @__PURE__ */ new Map();
-  let I = null;
-  const L = (i, a, d) => {
-    let u = y.get(i);
-    u || (u = /* @__PURE__ */ new Map(), y.set(i, u));
-    let h = u.get(a);
-    return h || (h = /* @__PURE__ */ new Set(), u.set(a, h), t.emit("on.register", { eventName: i, selector: a })), h.add(d), I ??= t.subscribe("dom-event", (v) => {
-      const m = v, b = y.get(m.eventName)?.get(m.selector);
-      if (b)
-        for (const q of [...b])
-          q(m);
+  const w = /* @__PURE__ */ new Map();
+  let _ = null;
+  const N = (s, o, c) => {
+    let u = w.get(s);
+    u || (u = /* @__PURE__ */ new Map(), w.set(s, u));
+    let h = u.get(o);
+    return h || (h = /* @__PURE__ */ new Set(), u.set(o, h), t.emit("on.register", { eventName: s, selector: o })), h.add(c), _ ??= t.subscribe("dom-event", (k) => {
+      const m = k, y = w.get(m.eventName)?.get(m.selector);
+      if (y)
+        for (const Q of [...y])
+          Q(m);
     }), () => {
-      h?.delete(d);
+      h?.delete(c);
     };
-  }, W = {
-    fetch: (i) => t.call("network.fetch", { url: i }),
-    fetchAsDataUrl: (i) => t.call("network.fetchAsDataUrl", { url: i }),
-    checkIframeEmbeddable: (i) => t.call("app.checkIframeEmbeddable", { url: i })
-  }, w = /* @__PURE__ */ new Map();
+  }, E = /* @__PURE__ */ new Set();
+  let P = null;
+  const O = (s) => (E.add(s), P ??= t.subscribe("resize", (o) => {
+    const c = o;
+    for (const u of [...E])
+      u(c);
+  }), () => {
+    E.delete(s);
+  }), q = {
+    fetch: (s) => t.call("network.fetch", { url: s }),
+    fetchAsDataUrl: (s) => t.call("network.fetchAsDataUrl", { url: s }),
+    checkIframeEmbeddable: (s) => t.call("app.checkIframeEmbeddable", { url: s }),
+    request: (s, o) => t.call("network.request", {
+      url: s,
+      method: o?.method ?? "GET",
+      headers: o?.headers,
+      body: o?.body
+    })
+  }, H = {
+    get: (s) => t.call("storage.get", { key: s }),
+    set: (s, o) => t.call("storage.set", { key: s, value: o }),
+    remove: (s) => t.call("storage.remove", { key: s })
+  }, v = /* @__PURE__ */ new Map();
   let x = null;
-  const N = {
-    playHls: (i) => t.call("media.playHls", { url: i }),
+  const $ = {
+    playHls: (s) => t.call("media.playHls", { url: s }),
     stop: () => t.call("media.stop"),
-    setVolume: (i) => t.call("media.setVolume", { volume: i }),
-    setMuted: (i) => t.call("media.setMuted", { muted: i }),
-    on: (i, a) => {
-      let d = w.get(i);
-      return d || (d = /* @__PURE__ */ new Set(), w.set(i, d)), d.add(a), x ??= t.subscribe("media-event", (u) => {
-        const { eventName: h, detail: v } = u, m = w.get(h);
+    setVolume: (s) => t.call("media.setVolume", { volume: s }),
+    setMuted: (s) => t.call("media.setMuted", { muted: s }),
+    on: (s, o) => {
+      let c = v.get(s);
+      return c || (c = /* @__PURE__ */ new Set(), v.set(s, c)), c.add(o), x ??= t.subscribe("media-event", (u) => {
+        const { eventName: h, detail: k } = u, m = v.get(h);
         if (m)
-          for (const b of [...m])
-            b(v);
+          for (const y of [...m])
+            y(k);
       }), () => {
-        d?.delete(a);
+        c?.delete(o);
       };
     }
-  }, F = {
-    has: (i) => l.includes(i),
+  }, V = {
+    listDevices: (s) => t.call("audio.listDevices", { vendor: s }),
+    setVolume: (s, o, c) => t.call("audio.setVolume", { vendor: s, deviceId: o, volumePercent: c }),
+    setMuted: (s, o, c) => t.call("audio.setMuted", { vendor: s, deviceId: o, muted: c })
+  };
+  let C = null, p = null;
+  const j = {
+    subscribe: (s, o) => (p = o, C ??= t.subscribe("metrics-update", (c) => {
+      p?.(c);
+    }), t.call("metrics.subscribe", { intervalMs: s }), () => {
+      p = null, t.call("metrics.unsubscribe").catch(() => {
+      });
+    })
+  }, B = {
+    has: (s) => d.includes(s),
     get requested() {
       return f;
     }
-  }, O = {
-    setLoading: (i) => t.emit("app.setLoading", { loading: i }),
-    focusView: () => t.call("app.focusView")
-  }, $ = {
-    query: (i) => new re(t, i)
-  }, H = {
-    resolve: (i) => P(c, i)
-  }, E = () => {
-    if (p = !1, !r || g)
+  }, G = {
+    setLoading: (s) => t.emit("app.setLoading", { loading: s }),
+    focusView: () => t.call("app.focusView"),
+    setRequireFocus: (s) => t.call("app.setRequireFocus", { required: s }),
+    isViewFocused: () => t.call("app.isViewFocused"),
+    switchView: (s) => t.call("app.switchView", { viewNumber: s })
+  }, K = {
+    query: (s) => new de(t, s)
+  }, J = {
+    resolve: (s) => W(l, s)
+  }, R = () => {
+    if (g = !1, !r || b)
       return;
-    const i = ee(r, n), a = _(e.template, c), d = _(e.styles, c), h = J(a)(i);
-    t.emit("render", { html: h, styles: d }), r.afterRender?.();
-  }, j = () => {
-    p || g || (p = !0, queueMicrotask(() => {
-      !g && p && E();
+    const s = ce(r, n), o = F(e.template, l), c = F(e.styles, l), h = se(o)(s);
+    t.emit("render", { html: h, styles: c }), r.afterRender?.();
+  }, X = () => {
+    g || b || (g = !0, queueMicrotask(() => {
+      !b && g && R();
     }));
   };
-  t.subscribe("init", (i) => {
-    const a = i;
-    n = a.payload ?? {}, o = a.config ?? {}, c = a.assetsBaseUrl ?? "", l = a.grantedPermissions ?? [], f = a.requestedPermissions ?? [], r = new s(), r._attach({
-      dom: $,
-      assets: H,
-      network: W,
-      media: N,
-      permissions: F,
-      app: O,
-      getConfig: () => o,
-      onRegister: L
-    }), U = Z(r, j), r.onInit?.(), E();
-  }), t.subscribe("payload-update", (i) => {
-    const a = i;
-    n = a.payload ?? {}, o = a.config ?? {}, r?.onUpdate?.(n), E();
+  t.subscribe("init", (s) => {
+    const o = s;
+    n = o.payload ?? {}, a = o.config ?? {}, l = o.assetsBaseUrl ?? "", d = o.grantedPermissions ?? [], f = o.requestedPermissions ?? [], r = new i(), r._attach({
+      dom: K,
+      assets: J,
+      network: q,
+      media: $,
+      audio: V,
+      metrics: j,
+      storage: H,
+      permissions: B,
+      app: G,
+      getConfig: () => a,
+      getPayload: () => n,
+      onRegister: N,
+      onResizeRegister: O
+    }), M = ae(r, X), r.onInit?.(), R();
+  }), t.subscribe("payload-update", (s) => {
+    const o = s;
+    n = o.payload ?? {}, a = o.config ?? {}, r?.onUpdate?.(n), R();
   }), t.subscribe("destroy", () => {
-    g = !0, p = !1, U(), I?.(), x?.(), r?.onDestroy?.();
+    b = !0, g = !1, M(), _?.(), P?.(), x?.(), C?.(), p && (p = null, t.call("metrics.unsubscribe").catch(() => {
+    })), r?.onDestroy?.();
   }), t.emit("ready");
-}, ie = (s) => {
+}, fe = (i) => {
   try {
-    const e = new URL(s);
+    const e = new URL(i);
     if (e.protocol !== "http:" && e.protocol !== "https:") return !1;
     const t = e.hostname.toLowerCase();
     return t === "localhost" || t === "127.0.0.1" || t === "[::1]" || t === "::1";
@@ -405,9 +479,9 @@ const ne = (s, e) => {
     return !1;
   }
 };
-let oe = class extends se {
+let me = class extends ue {
   constructor() {
-    super(...arguments), this.frameUrl = A(null), this.showEmbedError = A(!1), this.embedErrorMessage = A(""), this.refreshTimer = null, this.watchdogTimer = null, this.validationId = 0, this.destroyed = !1;
+    super(...arguments), this.frameUrl = S(null), this.showEmbedError = S(!1), this.embedErrorMessage = S(""), this.refreshTimer = null, this.watchdogTimer = null, this.validationId = 0, this.destroyed = !1;
   }
   onInit() {
     this.on("load", "iframe[data-displayduck-iframe]", () => {
@@ -430,22 +504,22 @@ let oe = class extends se {
       return;
     }
     const t = this.permissions.has("network");
-    if (ie(e) && !t) {
+    if (fe(e) && !t) {
       this.frameUrl.set(null), this.showError("Enable network access in widget settings.");
       return;
     }
     const r = ++this.validationId;
     this.frameUrl.set(e), this.showEmbedError.set(!1), this.embedErrorMessage.set(""), this.watchdogTimer = setTimeout(() => {
       r === this.validationId && this.showError("The embedded page did not finish loading.");
-    }, 6e3), t && this.network.checkIframeEmbeddable(e).then((o) => {
-      r !== this.validationId || o?.embeddable !== !1 || this.showError(`${e} doesn't allow to run in an iframe.`);
-    }).catch((o) => {
-      console.warn("[DisplayDuck iFrame] embed preflight failed", o);
+    }, 6e3), t && this.network.checkIframeEmbeddable(e).then((a) => {
+      r !== this.validationId || a?.embeddable !== !1 || this.showError(`${e} doesn't allow to run in an iframe.`);
+    }).catch((a) => {
+      console.warn("[DisplayDuck iFrame] embed preflight failed", a);
     });
     const n = Number(this.config.refreshInterval ?? 0);
     Number.isFinite(n) && n > 0 && (this.refreshTimer = setInterval(() => {
-      const o = e.includes("?") ? "&" : "?";
-      this.frameUrl.set(`${e}${o}displayduck_refresh=${Date.now()}`);
+      const a = e.includes("?") ? "&" : "?";
+      this.frameUrl.set(`${e}${a}displayduck_refresh=${Date.now()}`);
     }, Math.max(1, n) * 1e3));
   }
   showError(e) {
@@ -455,7 +529,7 @@ let oe = class extends se {
     this.refreshTimer !== null && clearInterval(this.refreshTimer), this.watchdogTimer !== null && clearTimeout(this.watchdogTimer), this.refreshTimer = null, this.watchdogTimer = null;
   }
 };
-const ae = `<div class="iframe-wrapper">
+const ge = `<div class="iframe-wrapper">
   {{#if showEmbedError()}}
     <div class="iframe-error">{{ embedErrorMessage() }}</div>
   {{/if}}
@@ -465,9 +539,9 @@ const ae = `<div class="iframe-wrapper">
     {{/if}}
   {{/if}}
 </div>
-`, ce = ".iframe-wrapper{position:relative;width:100%;height:100%;overflow:hidden;background:#fff}.iframe{display:block;width:100%;height:100%;border:0;background:#fff}.iframe-error{display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:1.5em;color:#555;background:#f4f4f4;text-align:center;overflow-wrap:anywhere}", D = ne(oe, { template: ae, styles: ce }), le = D, fe = { DisplayDuckWidget: D, Widget: le };
+`, pe = ".iframe-wrapper{position:relative;width:100%;height:100%;overflow:hidden;background:#fff}.iframe{display:block;width:100%;height:100%;border:0;background:#fff}.iframe-error{display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:1.5em;color:#555;background:#f4f4f4;text-align:center;overflow-wrap:anywhere}", z = he(me, { template: ge, styles: pe }), be = z, Ee = { DisplayDuckWidget: z, Widget: be };
 export {
-  D as DisplayDuckWidget,
-  le as Widget,
-  fe as default
+  z as DisplayDuckWidget,
+  be as Widget,
+  Ee as default
 };
